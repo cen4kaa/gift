@@ -92,6 +92,29 @@ footer{text-align:center;padding:25px;color:#b99eaa;font-size:10px;letter-spacin
 #password-error{min-height:22px;margin:12px 0 0;color:#b85f7c;font-size:12px}
 body.locked{overflow:hidden}
 
+
+/* New Year countdown gate */
+#countdown-gate{position:fixed;inset:0;z-index:9999;display:none;place-items:center;
+  padding:24px;text-align:center;background:
+  radial-gradient(circle at 18% 18%,#f7dce5 0,transparent 38%),
+  radial-gradient(circle at 85% 82%,#eee2f2 0,transparent 42%),#fff8f7;
+  opacity:1;transition:opacity .9s ease}
+#countdown-gate.show{display:grid}
+#countdown-gate.opening{opacity:0;pointer-events:none}
+.countdown-card{width:min(560px,100%);padding:clamp(30px,7vw,54px) 24px;
+  background:#fffdfb;border:1px solid #f0dfe5;border-radius:20px;
+  box-shadow:0 20px 70px #a76d8125}
+.countdown-heart{font-size:42px;color:#cf8ba2;margin-bottom:12px}
+.countdown-title{font:500 clamp(36px,8vw,54px)/1.08 'Cormorant Garamond',serif;
+  color:#986176;margin:0 0 12px}
+.countdown-sub{font:17px/1.6 'Cormorant Garamond',serif;color:#a78c96;margin:0 0 28px}
+.countdown-timer{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.countdown-unit{padding:16px 7px;background:#fff6f7;border:1px solid #f2e1e7;border-radius:14px}
+.countdown-number{display:block;font:600 clamp(27px,6vw,42px)/1 'Cormorant Garamond',serif;color:#b66f89;font-variant-numeric:tabular-nums;letter-spacing:.015em;transition:opacity .32s cubic-bezier(.22,1,.36,1),transform .32s cubic-bezier(.22,1,.36,1);will-change:opacity,transform}
+.countdown-label{display:block;margin-top:8px;font-size:9px;letter-spacing:.13em;color:#b497a1;text-transform:uppercase}
+.countdown-foot{font-size:11px;letter-spacing:.1em;color:#b59ba4;margin-top:24px}
+@media(max-width:390px){.countdown-timer{gap:6px}.countdown-unit{padding:13px 3px}.countdown-label{font-size:8px}}
+
 </style>
 </head>
 <body class="locked">
@@ -107,6 +130,21 @@ body.locked{overflow:hidden}
       <button id="password-submit" type="submit">Открыть подарок ♡</button>
       <p id="password-error" aria-live="polite"></p>
     </form>
+  </div>
+</div>
+
+<div id="countdown-gate" aria-live="polite">
+  <div class="countdown-card">
+    <div class="countdown-heart">♡</div>
+    <h2 class="countdown-title">Твой подарок скоро откроется</h2>
+    <p class="countdown-sub">Осталось совсем чуть-чуть до нашего маленького новогоднего чуда…</p>
+    <div class="countdown-timer">
+      <div class="countdown-unit"><span class="countdown-number" id="cd-days">00</span><span class="countdown-label">дней</span></div>
+      <div class="countdown-unit"><span class="countdown-number" id="cd-hours">00</span><span class="countdown-label">часов</span></div>
+      <div class="countdown-unit"><span class="countdown-number" id="cd-minutes">00</span><span class="countdown-label">минут</span></div>
+      <div class="countdown-unit"><span class="countdown-number" id="cd-seconds">00</span><span class="countdown-label">секунд</span></div>
+    </div>
+    <div class="countdown-foot">С ЛЮБОВЬЮ, СЕНЯ ♡</div>
   </div>
 </div>
 
@@ -163,6 +201,7 @@ body.locked{overflow:hidden}
       <div class="photo" style="--r:-2deg"><div class="photo-frame"><img src="photos/photo5.png" alt="Наше фото 5" loading="lazy"></div><div class="caption">Красивый вечер</div></div>
       <div class="photo" style="--r:1deg"><div class="photo-frame"><img src="photos/photo6.jpg" alt="Наше фото 6" loading="lazy"></div><div class="caption">Моё солнышко</div></div>
     </div>
+  </div>
 </section>
 <section class="final">
   <div class="reveal">
@@ -185,13 +224,68 @@ document.getElementById('password-form').addEventListener('submit', function(eve
   if (field.value === ACCESS_PASSWORD) {
     document.getElementById('password-gate').remove();
     document.body.classList.remove('locked');
+    startNewYearCountdown();
   } else {
     error.textContent = 'Пароль не подошёл. Попробуй ещё раз ♡';
     field.value = '';
     field.focus();
   }
 });
-const env=document.getElementById('envelope'), card=document.getElementById('letter-card'), edit=document.getElementById('letter-edit');
+
+// Отсчёт до 1 января 2027 года, 00:00 по местному времени устройства посетителя.
+function startNewYearCountdown(){
+  const gate = document.getElementById('countdown-gate');
+  const target = new Date(2027, 0, 1, 0, 0, 0, 0);
+  const fields = {
+    days: document.getElementById('cd-days'),
+    hours: document.getElementById('cd-hours'),
+    minutes: document.getElementById('cd-minutes'),
+    seconds: document.getElementById('cd-seconds')
+  };
+  const previous = {days:'', hours:'', minutes:'', seconds:''};
+  gate.classList.add('show');
+
+  function setSmoothValue(key, value){
+    const text = String(value);
+    if(previous[key] === text) return;
+    const element = fields[key];
+
+    // Мягкое затухание, затем появление нового целого числа.
+    element.style.opacity = '0.35';
+    element.style.transform = 'translateY(4px)';
+    setTimeout(() => {
+      element.textContent = text;
+      element.style.opacity = '1';
+      element.style.transform = 'translateY(0)';
+    }, 130);
+
+    previous[key] = text;
+  }
+
+  let timer = null;
+  function updateCountdown(){
+    const remaining = target.getTime() - Date.now();
+    if(remaining <= 0){
+      Object.keys(fields).forEach(key => setSmoothValue(key, '00'));
+      if(timer !== null) clearInterval(timer);
+      gate.classList.add('opening');
+      setTimeout(() => {
+        gate.remove();
+        petalBurst(45);
+      }, 950);
+      return;
+    }
+
+    const totalSeconds = Math.ceil(remaining / 1000);
+    setSmoothValue('days', String(Math.floor(totalSeconds / 86400)).padStart(2,'0'));
+    setSmoothValue('hours', String(Math.floor((totalSeconds % 86400) / 3600)).padStart(2,'0'));
+    setSmoothValue('minutes', String(Math.floor((totalSeconds % 3600) / 60)).padStart(2,'0'));
+    setSmoothValue('seconds', String(totalSeconds % 60).padStart(2,'0'));
+  }
+
+  updateCountdown();
+  timer = setInterval(updateCountdown, 200);
+}const env=document.getElementById('envelope'), card=document.getElementById('letter-card'), edit=document.getElementById('letter-edit');
 function openEnvelope(){env.classList.add('open');setTimeout(()=>{card.hidden=false;if(edit)edit.hidden=false;card.scrollIntoView({behavior:'smooth',block:'center'});},650);petalBurst(22)}
 env.addEventListener('click',openEnvelope);env.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openEnvelope()}});
 function petalBurst(n){for(let i=0;i<n;i++){let p=document.createElement('span');p.className='petal';p.textContent=Math.random()>.5?'✿':'♡';p.style.left=Math.random()*100+'vw';p.style.fontSize=(10+Math.random()*15)+'px';p.style.setProperty('--drift',(Math.random()*180-90)+'px');p.style.animationDuration=(5+Math.random()*6)+'s';document.body.appendChild(p);setTimeout(()=>p.remove(),12000)}}
